@@ -1,85 +1,124 @@
 # Diabetes Clock
 
-Firmware that turns an Ulanzi TC001 pixel clock into a glucose display. It reads from Dexcom Share, Nightscout, LibreLink Up or Medtrum EasyFollow.
+A $50 pixel clock that shows live CGM glucose readings across the room, with an urgent-low alarm that keeps sounding until someone responds.
 
-**[Install and preview the clock faces](https://josephfanpm.github.io/diabetesclock/)**
+**[Install it and preview the clock faces](https://josephfanpm.github.io/diabetesclock/)** · [User guide](docs/USER_GUIDE.md) · [Product spec](docs/PRD.md)
+
+Diabetes Clock is my fork of [Nightscout Clock](https://github.com/ktomy/nightscout-clock) by Artiom Kenibasov ([@ktomy](https://github.com/ktomy)) and its contributors, licensed under [LGPL-2.1](LICENSE). Upstream built the firmware, the data sources, the settings page and the alarm system. This README covers what I changed and why.
 
 ### Current version: 1.1.2
 
-## What it does
+<!-- TODO(Joseph): add a photo or short GIF of the clock in use. The settings screenshots in docs/images still show the upstream 16-face UI, so they are not embedded here. -->
 
-- Five clock faces: Value and delta, Weather, Glucose graph and value, Current time and BG value, and Time only
-- Restarts itself when readings stop: if no new reading arrives for 15 minutes, the clock restarts and signs in to the data source again
-- mg/dL and mmol/L
-- Configurable low and high limits, with a color for each range
-- Audible high, low and urgent-low alarms
-- Automatic brightness
-- Marks old readings with a configurable color, and a cross in place of the trend arrow
-- Daily face and brightness schedules, or automatic cycling through your faces
-- Offline settings page with backup and restore
+## Problem
 
-## Install
+People with Type 1 diabetes, and the people who care for them, rely on a continuous glucose monitor (CGM). Its readings live in a phone app, so checking means picking up and unlocking a phone. At night, a missed low is the dangerous case.
 
-1. Get an [Ulanzi TC001](https://www.ulanzi.com/products/ulanzi-pixel-smart-clock-2882) (about $50).
-2. Turn it on: hold `<` and `>` for a few seconds.
-3. Connect it to your computer with the USB-C cable.
-4. Open the [install page](https://josephfanpm.github.io/diabetesclock/) in Chrome or Edge and follow the steps. If it fails, see the [troubleshooting guide](TROUBLESHOOTING.md#installation).
-5. When the install finishes, select **Next**, pick your Wi-Fi network from the list and enter its password. The clock joins it.
-6. Select **Visit Device** to open the clock's settings page, enter your data source login and your glucose limits, then select **Save and restart**.
+Nightscout Clock already solved the glanceable display. Using it day to day, I hit four gaps:
 
-If the installer doesn't offer the Wi-Fi step, join the `nsclock` Wi-Fi network on your phone, open `http://192.168.4.1/`, and pick your Wi-Fi there.
+| Gap | Effect |
+| --- | ------ |
+| A data source could stop sending readings without reporting an error | The clock showed stale data until someone restarted it by hand ([861472a](https://github.com/josephfanpm/diabetesclock/commit/861472a)) |
+| Urgent low played once, waited 5 minutes, and four different events could silence it for good | The most safety-critical alert could go quiet without anyone pressing a button ([dc2951d](https://github.com/josephfanpm/diabetesclock/commit/dc2951d)) |
+| Setup meant joining a separate `nsclock` Wi-Fi network on a phone | The installer had a Wi-Fi step, but the clock dropped its messages ([30758c6](https://github.com/josephfanpm/diabetesclock/commit/30758c6)) |
+| 16 faces, many of them novelty faces | Lots of choice for a device whose job is one number and one alarm ([b5894ab](https://github.com/josephfanpm/diabetesclock/commit/b5894ab)) |
 
-## Update
+<!-- TODO(Joseph): add one real line on how you found these (for example, the night the urgent low went quiet). It's stronger than the table alone. -->
 
-Updating reinstalls the firmware and resets the clock's settings. First download a settings file from **Backup and restore** on the **WiFi & system** tab. After updating, load it on the same tab, review the settings, and select **Save and restart**. Include network settings to restore your Wi-Fi; the web login has to be set again.
+## Target users
 
-## Clock faces
+- **Primary:** an adult with Type 1 diabetes who wants glucose visible from bed or a desk without a phone. I live with Type 1 diabetes and built this for myself first.
+- **Secondary:** a parent or partner watching someone else's glucose, the audience Nightscout Clock was built for.
 
-Preview every face on the [install page](https://josephfanpm.github.io/diabetesclock/).
+Both need a CGM that shares data through Dexcom Share, Nightscout, LibreLink Up or Medtrum EasyFollow.
 
-| Face | What it shows |
-| ---- | ------------- |
-| Value and delta | The value, the trend arrow, and the change since the previous reading. This is the default face. |
-| Weather | A three-letter city code, a weather icon, and the temperature. New York City until you set a city. Glucose alarms still sound on this face. |
-| Glucose graph and value | A short glucose graph, the value, and trend dots on the right edge: 2 white dots for flat, white and green for 45°, 3 dots for straight up or down, 4 for double arrows; colored dots above mean rising, below mean falling. Bars under the value count the minutes since the last reading: green for 1–5, yellow from 6, and the old-data color once data is old. |
-| Current time and BG value | The time and the value, with the same trend dots. |
-| Time only | Only the time. Glucose is hidden, and new glucose alarms are paused while this face is selected. |
+## Solution
 
-### Weather
+Firmware for the [Ulanzi TC001](https://www.ulanzi.com/products/ulanzi-pixel-smart-clock-2882), installed from the browser over USB. It fetches the latest reading, shows it with a trend arrow and range color, and sounds high, low and urgent-low alarms.
 
-All faces are on when the clock is first set up. Open the Weather drawer in the **Clock faces** card on the **Display** tab. If the city is empty, the page fills in your location; the location button does it again. Or start typing a city and pick one from the suggestions. A typed city without a pick also works: adding a state, province or country after a comma, for example `Austin, TX`, picks between cities with the same name. The clock shows the city's initials when the name has three or more words (Salt Lake City is SLC), otherwise its first three letters. Choose °F or °C.
+What this fork changes:
 
-Suggestions and the location need internet on the phone or computer, so they don't work while it's joined to the clock's own `nsclock` network. Browsers only share your exact location with HTTPS pages, so the clock's settings page uses your internet address instead, which gives a nearby city.
+- **Urgent low that doesn't stop.** Replays back to back until a button is pressed, on every face, through Wi-Fi drops and missing data.
+- **Self-recovery.** Restarts and signs in again after 15 minutes without a new reading.
+- **Five focused faces.** Value and delta, Weather, Glucose graph and value, Current time and BG value, Time only. All on by default.
+- **Weather face.** City, icon and temperature from Open-Meteo, with city suggestions and location fill-in on the settings page.
+- **Wi-Fi in the installer.** Pick a network right after flashing. The `nsclock` network stays as a fallback.
+- **Face previews.** The install page draws every face on a simulated 32x8 display with the firmware's own font, before you buy or flash anything.
 
-Weather and city suggestions come from [Open-Meteo](https://open-meteo.com/), which is open source and needs no account or key. Weather updates every 15 minutes.
+## My role
 
-### Choosing faces
+Product owner and sole maintainer of this fork. Since forking upstream 1.1.2 on 2026-10-29, I've made [12 commits](https://github.com/josephfanpm/diabetesclock/commits/main?author=josephfanpm). I chose the problems, set scope and specified the behavior. The code was written with Claude as a coding partner, as the `Co-Authored-By` trailers show.
 
-The **Clock faces** card selects which faces are active. The left and right buttons move between active faces, and the default face is one of them. Automatic cycling runs through the active faces every 10 or 30 seconds, or every 1, 2, 3 or 5 minutes. The **Daily schedule** card can instead change the face and brightness at up to eight times a day. Cycling and the schedule can't both be on.
+<!-- TODO(Joseph): add how you test changes (on your own clock overnight, with scripts/ns_emulator.py, etc.) if you want to claim it. -->
 
-## Settings page
+## Key decisions and trade-offs
 
-The settings page works offline, on a phone or a computer. Changes take effect when you select **Save and restart**.
+| Decision | Alternatives | Chose | Gave up | Why |
+| -------- | ------------ | ----- | ------- | --- |
+| How urgent low behaves | Keep the shared repeat interval; add an urgent-only setting | Replay until a button press. Ignore the Time only face, Wi-Fi drops and stale data. Stop on its own only on a fresh reading above the threshold. Never inherit another alarm's snooze. | User control over urgent-low repetition, and the Time only face's promise of silence | A missed urgent low is the worst failure this device can have. A noisy alarm costs one button press. ([dc2951d](https://github.com/josephfanpm/diabetesclock/commit/dc2951d)) |
+| Recovering from silent data stalls | Fix each source's session handling; ask the user to restart | Restart automatically after 15 minutes with no new reading | A short blackout during restart, and less pressure to find each root cause | Sources can stop without an error (expired session, hung connection). One rule covers every source and needs nobody awake. ([861472a](https://github.com/josephfanpm/diabetesclock/commit/861472a)) |
+| Face catalog | Keep all 16 upstream faces; hide some | Keep 4 upstream faces, add Weather, turn all 5 on by default | Rainbow, character and dark faces; easy merges from upstream | Fewer faces to preview, document and keep working. ([b5894ab](https://github.com/josephfanpm/diabetesclock/commit/b5894ab), [b4ddd7e](https://github.com/josephfanpm/diabetesclock/commit/b4ddd7e)) <!-- TODO(Joseph): confirm the reason in your own words; the commit records what changed, not why. --> |
+| Wi-Fi setup | Keep the phone-joins-`nsclock` flow | Fix the installer's Improv step (buffer too small for a name and password, no reset between messages) and keep `nsclock` as a fallback | Little; a bit more firmware to maintain | Removes the most confusing setup step without stranding anyone whose browser skips it. ([30758c6](https://github.com/josephfanpm/diabetesclock/commit/30758c6)) |
+| Weather data and location | Keyed weather API; typed city only | Open-Meteo (no account or key), city suggestions, location from the internet address | Exact location on the clock's settings page | No key to leak or expire on a device in someone's home. Browsers share exact location only over HTTPS, and the clock's page is plain HTTP. ([b5894ab](https://github.com/josephfanpm/diabetesclock/commit/b5894ab), [01e9ccc](https://github.com/josephfanpm/diabetesclock/commit/01e9ccc)) |
 
-- **Display:** clock faces, weather, cycling or a daily schedule, brightness, old-data color, and time zone and format
-- **Glucose:** data source, units, range limits and colors
-- **Alarms:** high, low and urgent-low thresholds, sounds, snooze, alert windows by weekday and time, and repeat interval
-- **WiFi & system:** Wi-Fi and an optional second network, hostname, web login, firmware version, and settings backup and restore
+Alternatives are the obvious options for each problem. The linked commits record the choice and its reasoning.
 
-The settings file contains your Wi-Fi and data source passwords, so keep it private.
+## Success metrics
 
-## Troubleshooting
+**Measured so far:** nothing. The firmware has no telemetry, and the repo has no usage data or user feedback yet. The debug log is a 16 KB in-memory buffer in debug builds only, and it clears on restart.
 
-If the clock doesn't install, connect to Wi-Fi or show data, see the [troubleshooting guide](TROUBLESHOOTING.md). It also explains how to collect logs with the debug firmware.
+**KPIs I'd track** (proposed, not yet measured):
 
-## API data source
+| KPI | Target direction | What it would take |
+| --- | ---------------- | ------------------ |
+| Urgent lows that end with a button press or a recovered reading | 100% | A persistent event counter on the clock |
+| Hours per week showing stale data | Near zero | Same counter: time since last reading |
+| Self-restarts per week | Low and steady; a rise points to a source worth fixing at the root | Same counter |
+| Minutes from unboxing to first reading | Down, after the installer Wi-Fi fix | Time a fresh setup <!-- TODO(Joseph): record a before/after timing if you want a real number. --> |
+| Installs | Up | GitHub traffic on the install page <!-- TODO(Joseph): check whether repo traffic is worth citing. --> |
 
-For testing, the clock can receive readings instead of fetching them. Select the API data source in the settings page, then POST Nightscout-style entries (`sgv`, `date`, and `trend` or `direction`) to `/api/v1/entries`. Send fewer than 10 entries at a time.
+## Roadmap
 
-## Building
+| | Item | Source |
+| - | ---- | ------ |
+| **Now** | Run the urgent-low change through real overnight lows | Shipped in [dc2951d](https://github.com/josephfanpm/diabetesclock/commit/dc2951d) |
+| **Now** | Pull upstream fixes made since the fork: LibreLinkUp TLS handshake ([#260](https://github.com/ktomy/nightscout-clock/pull/260)), "Switch face now" card ([#232](https://github.com/ktomy/nightscout-clock/pull/232)) | [Upstream](https://github.com/ktomy/nightscout-clock) 1.2.0 |
+| **Next** | Add a persistent event counter so the KPIs above can be measured | Success metrics |
+| **Next** | Regenerate the settings screenshots for the five-face UI | [docs/images](docs/images) still shows 16 faces |
+| **Next** | Cut a release with its own version and changelog | Still labelled upstream 1.1.2; [scripts/release.py](scripts/release.py) handles it |
+| **Later** | Make urgent glucose ranges configurable | `TODO` in [BGDisplayManager.cpp](src/BGDisplayManager.cpp) |
+| **Later** | More data sources | Upstream TODO list |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the PlatformIO setup and build scripts.
+## Technical overview
 
-## License
+```
+CGM cloud (Dexcom / Nightscout / LibreLink Up / Medtrum)
+        │ HTTPS, polled
+        ▼
+BGSourceManager ──► BGDisplayManager ──► 32x8 LED matrix
+        │
+        ▼
+BGAlarmManager ──► buzzer          ServerManager ──► settings page (web/src)
+```
 
-[LGPL-2.1](LICENSE). Not a medical device: always confirm readings with your CGM app or meter.
+- **Stack:** C++ on ESP32 (Arduino framework, PlatformIO). Settings page in plain HTML, CSS and JavaScript with no npm packages, built by [web/build.mjs](web/build.mjs) and served from the clock's LittleFS. Browser installer on GitHub Pages ([www/](www)).
+- **Data sources:** one class per provider behind [BGSource](src/BGSource.h), run by [BGSourceManager](src/BGSourceManager.cpp), which also owns the 15-minute self-restart.
+- **Alarms:** [BGAlarmManager](src/BGAlarmManager.cpp) ticks outside the Wi-Fi check in [main.cpp](src/main.cpp), so a dropped connection can't cut off a sounding alarm.
+- **Faces:** one class per face, registered with a stable ID in `BGDisplayManager::setup()`. [Weather](src/BGDisplayFaceWeather.cpp) gets its data from [WeatherManager](src/WeatherManager.cpp).
+- **Wi-Fi setup:** Improv over serial in [improv_consume.cpp](src/improv_consume.cpp).
+- **Previews:** [www/preview/faces.js](www/preview/faces.js) redraws the face layouts in the browser with the firmware's font.
+- **CI:** GitHub Actions builds firmware and filesystem on every push to `main` ([build.yaml](.github/workflows/build.yaml)) and publishes release and debug builds to GitHub Pages on tags ([build_release.yml](.github/workflows/build_release.yml)). No automated tests.
+
+## Getting started
+
+- **Use it:** the [install page](https://josephfanpm.github.io/diabetesclock/) (Chrome or Edge, USB-C cable), then the [user guide](docs/USER_GUIDE.md) for install steps, updates, faces, alarms and settings.
+- **Fix it:** the [troubleshooting guide](TROUBLESHOOTING.md).
+- **Build it:** [CONTRIBUTING.md](CONTRIBUTING.md) for PlatformIO setup, build scripts and releases. [AGENTS.md](AGENTS.md) describes the repo layout.
+
+## Credits and license
+
+Built on [Nightscout Clock](https://github.com/ktomy/nightscout-clock) by Artiom Kenibasov and contributors, including Nishan (alert windows, alarm sound presets, repeat interval), adamecker, Waldo Kilian, Chris McConnell and others in the git history. Weather from [Open-Meteo](https://open-meteo.com/).
+
+Licensed under [LGPL-2.1](LICENSE), same as upstream.
+
+**Not a medical device.** Always confirm readings with your CGM app or meter.
