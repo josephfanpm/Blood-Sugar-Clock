@@ -2,7 +2,7 @@
 
 A $50 pixel clock that shows live CGM glucose readings across the room, with an urgent-low alarm that keeps sounding until someone responds.
 
-**[Install it and preview the clock faces](https://josephfanpm.github.io/diabetesclock/)** · [User guide](docs/USER_GUIDE.md) · [Product spec](docs/PRD.md)
+**[Install it and preview the clock faces](https://josephfanpm.github.io/Blood-Sugar-Clock/)** · [User guide](docs/USER_GUIDE.md) · [Product spec](docs/PRD.md)
 
 Diabetes Clock is my fork of [Nightscout Clock](https://github.com/ktomy/nightscout-clock) by Artiom Kenibasov ([@ktomy](https://github.com/ktomy)) and its contributors, licensed under [LGPL-2.1](LICENSE). Upstream built the firmware, the data sources, the settings page and the alarm system. This README covers what I changed and why.
 
@@ -111,7 +111,7 @@ BGAlarmManager ──► buzzer          ServerManager ──► settings page (
 
 ## Getting started
 
-- **Use it:** the [install page](https://josephfanpm.github.io/diabetesclock/) (Chrome or Edge, USB-C cable), then the [user guide](docs/USER_GUIDE.md) for install steps, updates, faces, alarms and settings.
+- **Use it:** the [install page](https://josephfanpm.github.io/Blood-Sugar-Clock/) (Chrome or Edge, USB-C cable), then the [user guide](docs/USER_GUIDE.md) for install steps, updates, faces, alarms and settings.
 - **Fix it:** the [troubleshooting guide](TROUBLESHOOTING.md).
 - **Build it:** [CONTRIBUTING.md](CONTRIBUTING.md) for PlatformIO setup, build scripts and releases. [AGENTS.md](AGENTS.md) describes the repo layout.
 
