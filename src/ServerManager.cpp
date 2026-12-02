@@ -10,6 +10,7 @@
 
 #include "BGSourceManager.h"
 #include "DisplayManager.h"
+#include "EventLog.h"
 #include "PeripheryManager.h"
 #include "SettingsManager.h"
 #include "globals.h"
@@ -155,11 +156,36 @@ void initiateWiFiConnection(String wifi_type, String ssid, String username, Stri
     }
 }
 
+// Written from the Wi-Fi event task, read from the main loop.
+static volatile bool wifiStaConnected = false;
+static volatile uint8_t lastWifiDisconnectReason = 0;
+
+// Logs real connects and drops only. While the clock is retrying, the driver reports a failed
+// attempt every few seconds; those just update the last reason, which startWifi() logs once.
+static void onWifiEvent(arduino_event_id_t event, arduino_event_info_t info) {
+    if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+        if (!wifiStaConnected) {
+            wifiStaConnected = true;
+            EventLog::add(
+                "Wi-Fi connected to \"" + WiFi.SSID() + "\", signal " + String(WiFi.RSSI()) +
+                " dBm, address http://" + WiFi.localIP().toString() + "/");
+        }
+    } else if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+        lastWifiDisconnectReason = info.wifi_sta_disconnected.reason;
+        if (wifiStaConnected) {
+            wifiStaConnected = false;
+            EventLog::add("Wi-Fi dropped: " + EventLog::wifiReasonText(lastWifiDisconnectReason));
+        }
+    }
+}
+
 bool tryConnectToWiFi(String wifi_type, String ssid, String username, String password) {
     if (ssid == "") {
         DEBUG_PRINTLN("SSID is empty, cannot connect to WiFi");
+        EventLog::add("No Wi-Fi network is saved");
         return false;
     }
+    lastWifiDisconnectReason = 0;
     int timeout = WIFI_CONNECT_TIMEOUT;
 
     WiFi.mode(WIFI_STA);
@@ -197,6 +223,10 @@ bool tryConnectToWiFi(String wifi_type, String ssid, String username, String pas
 
     Serial.println();
 
+    EventLog::add(
+        "Could not connect to \"" + ssid + "\" within " + String(timeout / 1000) + " s: " +
+        (lastWifiDisconnectReason ? EventLog::wifiReasonText(lastWifiDisconnectReason)
+                                  : String("no answer")));
     return false;
 }
 
@@ -227,6 +257,8 @@ IPAddress ServerManager_::startWifi() {
 
     ip = setAPmode(getHostname(), AP_MODE_PASSWORD);
     this->isInAPMode = true;
+    EventLog::add(
+        "Setup mode: started the \"" + getHostname() + "\" network at http://" + ip.toString() + "/");
     WiFi.begin();
     return ip;
 }
@@ -234,6 +266,9 @@ IPAddress ServerManager_::startWifi() {
 // When we cannot get BG for some time, we want to reconnect to wifi
 void ServerManager_::reconnectWifi() {
     DEBUG_PRINTLN("Reconnecting to WiFi...");
+    EventLog::add(
+        String("Reconnecting Wi-Fi after ") + failedAttempts + " failed glucose fetches in a row (Wi-Fi was " +
+        (WiFi.status() == WL_CONNECTED ? "still connected" : "down") + ")");
     WiFi.disconnect();
     delay(1000);
     myIP = startWifi();
@@ -429,8 +464,7 @@ void ServerManager_::setupWebServer(IPAddress ip) {
         }
         request->send(200, "application/json", "{\"status\": \"ok\"}");
         delay(1000);
-        LittleFS.end();
-        ESP.restart();
+        EventLog::restart("requested from the settings page (for example after saving)");
     });
 
     ws->addHandler(new AsyncCallbackJsonWebHandler(
@@ -542,17 +576,51 @@ void ServerManager_::setupWebServer(IPAddress ip) {
         request->send(200, "application/json", jsonResponse);
     });
 
-#ifdef DEBUG
-    // Download the in-memory debug log buffer (see LogBuffer). Requires
-    // authentication, same as /api/save, since logs may contain network
-    // details. Release builds keep no log, so the route answers 404 there.
+    // Download the event log (see EventLog), oldest first, streamed from flash so it never has to fit
+    // in memory at once. Debug builds append the in-memory debug log (see LogBuffer). Requires
+    // authentication, same as /api/save, since logs contain network details.
     ws->on("/api/logs", HTTP_GET, [this](AsyncWebServerRequest* request) {
         if (!enforceAuthentication(request)) {
             return;
         }
-        request->send(200, "text/plain", LogBuffer::get());
-    });
+
+        struct LogStream {
+            File files[2];
+            int index = 0;
+            String tail;
+            size_t tailSent = 0;
+        };
+        auto stream = std::make_shared<LogStream>();
+        stream->files[0] = LittleFS.open(EventLog::PREVIOUS_PATH, "r");
+        stream->files[1] = LittleFS.open(EventLog::CURRENT_PATH, "r");
+#ifdef DEBUG
+        stream->tail = "\n==== Debug log (since the last restart) ====\n" + LogBuffer::get();
 #endif
+
+        auto* response = request->beginChunkedResponse(
+            "text/plain", [stream](uint8_t* buffer, size_t maxLen, size_t index) -> size_t {
+                while (stream->index < 2) {
+                    File& file = stream->files[stream->index];
+                    if (file) {
+                        size_t read = file.read(buffer, maxLen);
+                        if (read > 0) {
+                            return read;
+                        }
+                        file.close();
+                    }
+                    stream->index++;
+                }
+                size_t remaining = stream->tail.length() - stream->tailSent;
+                size_t count = remaining < maxLen ? remaining : maxLen;
+                memcpy(buffer, stream->tail.c_str() + stream->tailSent, count);
+                stream->tailSent += count;
+                return count;
+            });
+        response->addHeader(
+            "Content-Disposition", "attachment; filename=\"" + getHostname() + "-log.txt\"");
+        response->addHeader("Cache-Control", "no-store");
+        request->send(response);
+    });
 
     ws->on("/config.json", HTTP_GET, [this](AsyncWebServerRequest* request) {
         if (!enforceAuthentication(request)) {
@@ -612,9 +680,13 @@ bool ServerManager_::initTimeIfNeeded() {
             return false;
         }
 
+        bool firstSync = lastTimeSync == 0;
         lastTimeSync = getUtcEpoch();
 
         setTimezone();
+        if (firstSync) {
+            EventLog::add("Time synced");
+        }
 
         timeinfo = getTimezonedTime();
 
@@ -671,6 +743,7 @@ void ServerManager_::stop() {
 
 void ServerManager_::setup() {
     WiFi.setHostname(getHostname().c_str());  // define hostname
+    WiFi.onEvent(onWifiEvent);
 
     myIP = startWifi();
 

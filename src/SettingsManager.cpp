@@ -54,8 +54,7 @@ bool copyFile(const char* srcPath, const char* destPath) {
 
 void SettingsManager_::factoryReset() {
     copyFile(CONFIG_JSON_FACTORY, CONFIG_JSON);
-    LittleFS.end();
-    ESP.restart();
+    EventLog::restart("settings reset to factory defaults");
 }
 
 JsonDocument* SettingsManager_::readConfigJsonFile() {

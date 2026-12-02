@@ -1188,24 +1188,26 @@ function versionCard() {
 const DEBUG_FIRMWARE_URL = "https://josephfanpm.github.io/diabetesclock/debug/"
 
 /**
- * Download the clock's in-memory debug log for troubleshooting.
+ * Download the clock's event log (restarts, Wi-Fi drops, setup mode), kept across restarts.
  * @returns {HTMLElement}
  */
 function logsCard() {
-    return card("Debug logs", "Download the clock's recent debug log for troubleshooting. The log can contain your data source passwords, API secrets, session tokens and glucose readings, so review it before sharing.", el("div.stack",
+    return card("Logs", "Restarts, Wi-Fi drops and setup mode, kept across restarts.", el("div.stack",
         el("div.row",
-            el("button.btn", { type: "button", onclick: downloadDebugLogs }, icon("download"), "Download logs")),
-        el("p.help", "Only the debug firmware records logs. Install it from the ",
-            el("a", { href: DEBUG_FIRMWARE_URL, target: "_blank", rel: "noopener noreferrer" }, "debug firmware installer"), ".")), { id: "card_logs" })
+            el("button.btn", { type: "button", onclick: downloadLogs }, icon("download"), "Download logs")),
+        el("p.help", "For more detail, install the ",
+            el("a", { href: DEBUG_FIRMWARE_URL, target: "_blank", rel: "noopener noreferrer" }, "debug firmware"),
+            ". Its log can include passwords, so review it before sharing.")), { id: "card_logs" })
 }
 
-async function downloadDebugLogs() {
+async function downloadLogs() {
     let text
     try { text = await api.downloadLogs() }
     catch (e) { return toast(e.message || "Could not download the logs.", "bad") }
-    if (!text) return toast(`This firmware keeps no log. Install the debug firmware from ${DEBUG_FIRMWARE_URL} to record one.`, "warn", 8000)
+    if (!text) return toast("The log is empty.", "warn")
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }))
-    const link = el("a", { href: url, download: "diabetes-clock-logs.txt", hidden: true })
+    const day = new Date().toISOString().slice(0, 10)
+    const link = el("a", { href: url, download: `diabetes-clock-log-${day}.txt`, hidden: true })
     document.body.append(link)
     link.click()
     link.remove()

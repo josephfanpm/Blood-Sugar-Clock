@@ -235,8 +235,8 @@ const api = (() => {
      */
     const version = () => request("GET", "/version.txt?" + Date.now(), { raw: true }).then(r => (r.ok ? r.text() : ""))
     /**
-     * Fetch the clock's in-memory debug log as plain text for troubleshooting.
-     * Release firmware keeps no log and answers 404, which resolves to an empty string.
+     * Fetch the clock's event log as plain text (plus the in-memory debug log on debug firmware).
+     * Older firmware without the log answers 404, which resolves to an empty string.
      * Throws on transport or other HTTP errors; a 401 surfaces through the shared "locked" event.
      * @returns {Promise<string>} Log contents, oldest first.
      */

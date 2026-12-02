@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <IPAddress.h>
 
+#include "EventLog.h"
 #include "LogBuffer.h"
 
 #include "enums.h"

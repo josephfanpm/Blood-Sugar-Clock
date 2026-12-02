@@ -23,6 +23,7 @@ void setup() {
 
     DisplayManager.setup();
     SettingsManager.setup();
+    EventLog::begin();
     if (!SettingsManager.loadSettingsFromFile()) {
         DisplayManager.showFatalError("Error loading software, please reinstall");
     }

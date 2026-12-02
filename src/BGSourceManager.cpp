@@ -74,7 +74,10 @@ void BGSourceManager_::restartIfNoNewReadings() {
     DEBUG_PRINTLN("No new glucose readings for 15 minutes, restarting");
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
     DisplayManager.scrollColorfulText("No readings for 15 min, restarting");
-    ESP.restart();
+    EventLog::restart(
+        String("no new glucose readings for 15 min (Wi-Fi ") +
+        (WiFi.status() == WL_CONNECTED ? "connected" : "down") + ", data source status: " +
+        bgSource->getStatus() + ")");
 }
 
 bool BGSourceManager_::hasNewData(unsigned long long epochToCompare) {

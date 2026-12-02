@@ -144,7 +144,7 @@ AuthTicket BGSourceLibreLinkUp::login() {
             DisplayManager.printText(0, 6, "Accept", TEXT_ALIGNMENT::CENTER, 0);
             DisplayManager.update();
             delay(2000);
-            ESP.restart();
+            EventLog::restart("LibreLinkUp accepted the terms step, signing in again");
         }
         status = "login_step_failed";
         DisplayManager.showFatalError("LibreLinkUp requires action in the LibreLinkUp app");
@@ -168,7 +168,7 @@ AuthTicket BGSourceLibreLinkUp::login() {
         DisplayManager.printText(0, 6, "Redirect", TEXT_ALIGNMENT::CENTER, 0);
         DisplayManager.update();
         delay(2000);
-        ESP.restart();
+        EventLog::restart("LibreLinkUp moved the account to region " + region);
     }
 
     String token = doc["data"]["authTicket"]["token"].as<String>();
